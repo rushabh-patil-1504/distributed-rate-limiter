@@ -1,7 +1,10 @@
 require("dotenv").config();
 
 const express = require("express");
+
 const { redis, connectRedis } = require("./config/redis");
+
+const { createRateLimiter } = require("./middleware/rateLimiter");
 
 const app = express();
 
@@ -11,7 +14,7 @@ app.use(express.json());
 app.get("/", (req, res) => {
     res.status(200).json({
         success: true,
-        message: "Distributed Rate Limiter API is running",
+        message: "Distributed Rate Limiter API is running"
     });
 });
 
@@ -25,16 +28,29 @@ app.get("/health", async (req, res) => {
             message: "Application is healthy",
             services: {
                 server: "running",
-                redis: redisStatus === "PONG" ? "connected" : "disconnected",
-            },
+                redis: redisStatus === "PONG"
+                    ? "connected"
+                    : "disconnected"
+            }
         });
 
     } catch (error) {
         res.status(503).json({
             success: false,
-            message: "Redis connection is unavailable",
+            message: "Redis connection is unavailable"
         });
     }
+});
+
+// Apply Rate Limiting to API Routes
+app.use("/api", createRateLimiter(redis));
+
+// Demo API Route
+app.get("/api/demo", (req, res) => {
+    res.status(200).json({
+        success: true,
+        message: "Request successful. Rate limit not exceeded."
+    });
 });
 
 // Start Application
