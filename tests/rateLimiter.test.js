@@ -27,6 +27,9 @@ describe("Rate Limiter Middleware", () => {
         await redis.quit();
 
     });
+    beforeEach(async () => {
+    await redis.flushdb();
+});
 
     test("should allow requests within the rate limit", async () => {
 

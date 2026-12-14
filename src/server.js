@@ -1,14 +1,34 @@
-require("dotenv").config();
+
+require("./config/validateEnv");
 
 const express = require("express");
-
+const config = require("./config/validateEnv");
+const helmet = require("helmet");
 const { redis, connectRedis } = require("./config/redis");
 
 const { createRateLimiter } = require("./middleware/rateLimiter");
 
 const app = express();
+// Configure trusted proxy hops
+app.set("trust proxy", config.TRUST_PROXY_HOPS);
+
+app.use(helmet());
 
 app.use(express.json());
+// Handle malformed JSON requests
+app.use((err, req, res, next) => {
+    if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+        return res.status(400).json({
+            success: false,
+            error: {
+                code: "INVALID_JSON",
+                message: "Request contains invalid JSON."
+            }
+        });
+    }
+
+    next(err);
+});
 
 // Home Route
 app.get("/", (req, res) => {

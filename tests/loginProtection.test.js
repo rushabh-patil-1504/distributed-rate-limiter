@@ -30,10 +30,12 @@ describe("Login Brute-Force Protection", () => {
 
     });
 
-    beforeEach(() => {
-        process.env.LOGIN_MAX_ATTEMPTS = "5";
-        process.env.LOGIN_WINDOW_SECONDS = "900";
-    });
+  beforeEach(async () => {
+    process.env.LOGIN_MAX_ATTEMPTS = "5";
+    process.env.LOGIN_WINDOW_SECONDS = "900";
+
+    await redis.flushdb();
+});
 
     afterAll(async () => {
         await redis.quit();
