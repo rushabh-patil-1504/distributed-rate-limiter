@@ -3,3 +3,6 @@ node_modules/
 coverage/
 npm-debug.log
 .DS_Store
+# Generated k6 load test results
+load-tests/results/*.json
+load-tests/results/*.jsonl
