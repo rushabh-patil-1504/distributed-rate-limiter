@@ -1,52 +1,65 @@
 const Redis = require("ioredis");
+const config = require("./validateEnv");
 
 const redis = new Redis({
-    host: process.env.REDIS_HOST || "127.0.0.1",
-    port: Number(process.env.REDIS_PORT) || 6379,
-    password: process.env.REDIS_PASSWORD || undefined,
+    host: config.REDIS_HOST,
+    port: config.REDIS_PORT,
+    password: config.REDIS_PASSWORD || undefined,
 
     lazyConnect: true,
+
+    connectTimeout: config.REDIS_CONNECT_TIMEOUT_MS,
     maxRetriesPerRequest: 3,
     enableReadyCheck: true,
+
+    retryStrategy(times) {
+        if (times > config.REDIS_MAX_RETRIES) {
+            console.error("Redis maximum reconnection attempts reached.");
+            return null;
+        }
+
+        return Math.min(
+            times * config.REDIS_RETRY_DELAY_MS,
+            2000
+        );
+    }
 });
 
+// Redis connection events
 redis.on("connect", () => {
-    console.log("Redis: Connecting...");
+    console.log("Redis connected successfully.");
 });
 
 redis.on("ready", () => {
-    console.log("Redis: Connection established successfully.");
+    console.log("Redis is ready.");
 });
 
 redis.on("error", (error) => {
-    console.error("Redis Connection Error:", error.message);
+    console.error("Redis connection error:", error.message);
 });
 
 redis.on("close", () => {
     console.log("Redis connection closed.");
 });
 
-const connectRedis = async () => {
+// Connect to Redis
+async function connectRedis() {
     try {
-        await redis.connect();
-
-        const response = await redis.ping();
-
-        if (response !== "PONG") {
-            throw new Error("Redis health check failed");
+        if (redis.status === "wait") {
+            await redis.connect();
         }
 
-        console.log("Redis Health Check:", response);
+        await redis.ping();
 
-        return true;
+        console.log("Redis health check successful.");
 
     } catch (error) {
         console.error("Failed to connect to Redis:", error.message);
         throw error;
     }
-};
+}
 
 module.exports = {
     redis,
-    connectRedis,
+    connectRedis
 };

@@ -93,12 +93,38 @@ const startServer = async () => {
 startServer();
 
 // Graceful Shutdown
-process.on("SIGINT", async () => {
-    console.log("Shutting down server...");
+let isShuttingDown = false;
 
-    await redis.quit();
+async function gracefulShutdown(signal) {
+    if (isShuttingDown) return;
 
-    process.exit(0);
-});
+    isShuttingDown = true;
 
-module.exports = app;
+    console.log(`${signal} received. Shutting down server...`);
+
+    // Stop accepting new HTTP connections
+    server.close(async (serverError) => {
+        if (serverError) {
+            console.error("HTTP server shutdown error:", serverError);
+        }
+
+        try {
+            // Close Redis connection
+            if (redis.status !== "end") {
+                await redis.quit();
+            }
+
+            console.log("Redis connection closed successfully.");
+            console.log("Server shutdown completed.");
+
+            process.exit(serverError ? 1 : 0);
+
+        } catch (error) {
+            console.error("Redis shutdown error:", error.message);
+            process.exit(1);
+        }
+    });
+}
+
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
